@@ -73,44 +73,52 @@ class Webhook
             return 'RESTPTR-' . 'HATA: bad hash!';
         }
 
-        $paytrToken = base64_encode(hash_hmac('sha256', $merchantId . $merchantOid . $merchantSalt, $merchantKey, true));
+        if ($response['status'] && $response['status'] == 'success') {
+            $paytrToken = base64_encode(hash_hmac('sha256', $merchantId . $merchantOid . $merchantSalt, $merchantKey, true));
 
-        $postVals = array('merchant_id' => $merchantId,
-            'merchant_oid' => $merchantOid,
-            'paytr_token' => $paytrToken);
+            $postVals = array('merchant_id' => $merchantId,
+                'merchant_oid' => $merchantOid,
+                'paytr_token' => $paytrToken);
 
-        $ch = curl_init();
-        curl_setopt($ch, CURLOPT_URL, "https://www.paytr.com/odeme/durum-sorgu");
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-        curl_setopt($ch, CURLOPT_POST, 1);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $postVals);
-        curl_setopt($ch, CURLOPT_FRESH_CONNECT, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 90);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 90);
+            $ch = curl_init();
+            curl_setopt($ch, CURLOPT_URL, "https://www.paytr.com/odeme/durum-sorgu");
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
+            curl_setopt($ch, CURLOPT_POST, 1);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $postVals);
+            curl_setopt($ch, CURLOPT_FRESH_CONNECT, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 90);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 90);
 
-        $paymentStatus = curl_exec($ch);
+            $paymentStatus = curl_exec($ch);
 
-        if (curl_errno($ch)) {
-            $error = 'RESTPTR-' . 'HATA: Curl Hatası: ' . curl_error($ch);
-            return $error;
-        }
+            if (curl_errno($ch)) {
+                $error = 'RESTPTR-' . 'HATA: Curl Hatası: ' . curl_error($ch);
+                return $error;
+            }
 
-        $paymentStatus = json_decode($paymentStatus, 1);
-        if ($paymentStatus['status'] != 'success') {
-            return 'RESTPTR-' . 'HATA: Durum sorgu başarısız döndü! Err_no:' . $paymentStatus['err_no'] . " - Err_msg:" . $paymentStatus['err_msg'];
-        }
+            $paymentStatus = json_decode($paymentStatus, 1);
+            if ($paymentStatus['status'] != 'success') {
+                return 'RESTPTR-' . 'HATA: Durum sorgu başarısız döndü! Err_no:' . $paymentStatus['err_no'] . " - Err_msg:" . $paymentStatus['err_msg'];
+            }
 
-        $responsePaymentType = $response['payment_type'] = 'card' ? 'KART' :
-            ($response['payment_type'] = 'eft' ? 'EFT' : 'UNKNOWN');
+            $responsePaymentType = $response['payment_type'] = 'card' ? 'KART' :
+                ($response['payment_type'] = 'eft' ? 'EFT' : 'UNKNOWN');
 
-        if ($paymentStatus['odeme_tipi'] != $responsePaymentType) {
-            return 'RESTPTR-' . 'HATA: Ödeme tipi uyuşmuyor!';
-        }
+            if ($paymentStatus['odeme_tipi'] != $responsePaymentType) {
+                return 'RESTPTR-' . 'HATA: Ödeme tipi uyuşmuyor!';
+            }
 
-        $paymentStatusAmount = ((int)$paymentStatus['payment_amount']) * 100;
-        $responseAmount = (int)$response['payment_amount'];
-        if ($paymentStatusAmount != $responseAmount) {
-            return 'RESTPTR-' . 'HATA: Ödeme amount bilgileri uyuşmuyor!';
+            $paymentStatusAmount = ((int)$paymentStatus['payment_amount']) * 100;
+            $responseAmount = (int)$response['payment_amount'];
+            if ($paymentStatusAmount != $responseAmount) {
+                return 'RESTPTR-' . 'HATA: Ödeme amount bilgileri uyuşmuyor!';
+            }
+
+            $paymentStatusAmount = ((int)$paymentStatus['payment_amount']) * 100;
+            $responseAmount = (int)$response['payment_amount'];
+            if ($paymentStatusAmount != $responseAmount) {
+                return 'RESTPTR-' . 'HATA: Ödeme amount bilgileri uyuşmuyor!';
+            }
         }
 
         $result = array_key_exists('status', $response) && $response['status'] === 'success'
@@ -238,7 +246,7 @@ class Webhook
             $result = json_decode($result, 1);
 
             if ($result['status'] != 'success') {
-                return 'HATA: Iade isteginde hata:' . $result['err_no']." - ".$result['err_msg'];
+                return 'HATA: Iade isteginde hata:' . $result['err_no'] . " - " . $result['err_msg'];
             }
             return 'OK';
         }
